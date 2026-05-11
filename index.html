@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MIDNIGHT DEFENSE</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Share+Tech+Mono&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+canvas{display:block;position:absolute;top:0;left:0;pointer-events:none;}
+#gameCanvas{pointer-events:auto;}
+
+/* ─── SCREENS ─── */
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:10;font-family:'Share Tech Mono',monospace;}
+.screen.active{display:flex;}
+
+/* ─── SCANLINES ─── */
+#scanlines{position:absolute;inset:0;z-index:200;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.18) 2px,rgba(0,0,0,0.18) 4px);}
+.scan-bar{position:absolute;top:0;left:0;width:100%;height:3px;background:rgba(120,80,255,0.06);animation:scanMove 7s linear infinite;pointer-events:none;z-index:201;}
+@keyframes scanMove{0%{transform:translateY(-100%);}100%{transform:translateY(100vh);}}
+
+/* ─── TITLE SCREEN ─── */
+#titleScreen{background:#000;}
+#title-canvas{position:absolute;inset:0;z-index:1;}
+.title-content{position:relative;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;}
+.title-logo-wrap{text-align:left;padding-left:6vw;width:100%;}
+.title-logo-wrap h1{
+  font-family:'Orbitron',monospace;font-weight:900;
+  font-size:clamp(32px,8vw,80px);
+  color:#fff;
+  text-shadow:0 0 20px rgba(140,80,255,0.9),0 0 50px rgba(100,40,220,0.6),0 0 100px rgba(80,20,180,0.3);
+  letter-spacing:2px;line-height:0.95;
+  animation:logoFlicker 5s infinite;
+}
+.title-logo-wrap h2{
+  font-family:'Share Tech Mono',monospace;
+  font-size:clamp(9px,1.8vw,16px);color:rgba(180,140,255,0.8);
+  letter-spacing:5px;margin-top:8px;
+}
+.title-start-btn{
+  position:absolute;bottom:18%;left:6vw;
+  background:transparent;border:2px solid #c87dff;
+  color:#fff;font-family:'Orbitron',monospace;font-weight:700;
+  font-size:clamp(12px,2vw,18px);letter-spacing:4px;
+  padding:12px 44px;cursor:pointer;
+  box-shadow:0 0 20px rgba(180,80,255,0.4),inset 0 0 20px rgba(180,80,255,0.08);
+  transition:all 0.15s;z-index:5;user-select:none;
+}
+.title-start-btn:hover{background:rgba(180,80,255,0.18);box-shadow:0 0 35px rgba(180,80,255,0.7),inset 0 0 20px rgba(180,80,255,0.15);}
+.title-start-btn:active{transform:scale(0.96);}
+
+/* ─── STAGE SELECT ─── */
+#stageScreen{background:#03020f;}
+#stage-canvas{position:absolute;inset:0;z-index:1;}
+.sel-wrap{position:relative;z-index:5;display:flex;flex-direction:column;align-items:center;width:100%;padding:0 3vw;}
+.sel-ttl{
+  font-family:'Orbitron',monospace;font-weight:700;
+  color:#0ff;font-size:clamp(12px,2.2vw,20px);letter-spacing:6px;
+  text-shadow:0 0 12px #0ff;margin-bottom:14px;
+}
+.stage-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:600px;}
+.sc{
+  background:rgba(0,8,30,0.85);
+  border:1px solid rgba(0,200,255,0.25);
+  padding:12px 14px;cursor:pointer;
+  transition:border-color 0.15s,box-shadow 0.15s;
+  user-select:none;position:relative;overflow:hidden;
+  backdrop-filter:blur(4px);
+}
+.sc::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(0,200,255,0.6),transparent);opacity:0;transition:opacity 0.15s;}
+.sc:hover::before,.sc:active::before{opacity:1;}
+.sc:hover,.sc:active{border-color:rgba(0,200,255,0.7);box-shadow:0 0 18px rgba(0,180,255,0.3);}
+.sc-icon{font-size:18px;margin-bottom:3px;display:block;}
+.sc-en{font-family:'Orbitron',monospace;color:#ff0;font-size:8px;letter-spacing:3px;margin-bottom:2px;}
+.sc-name{color:#fff;font-size:clamp(10px,1.5vw,13px);letter-spacing:1px;margin-bottom:4px;}
+.sc-diff{font-size:10px;letter-spacing:1px;margin-bottom:3px;}
+.sc-foods{color:rgba(0,220,255,0.45);font-size:7px;margin-top:3px;line-height:1.5;}
+.sel-back-btn{
+  margin-top:12px;background:transparent;border:1px solid rgba(0,200,255,0.35);
+  color:rgba(0,200,255,0.8);font-family:'Share Tech Mono',monospace;
+  font-size:clamp(11px,1.8vw,14px);letter-spacing:3px;padding:8px 28px;cursor:pointer;
+  transition:all 0.14s;user-select:none;
+}
+.sel-back-btn:active{background:rgba(0,200,255,0.12);}
+
+/* ─── PAUSE ─── */
+#pauseScreen{background:rgba(0,0,12,0.94);z-index:30;backdrop-filter:blur(8px);}
+.pause-ttl{
+  font-family:'Orbitron',monospace;font-weight:700;
+  color:#ff0;font-size:clamp(18px,3.5vw,30px);letter-spacing:8px;
+  text-shadow:0 0 18px #ff0;margin-bottom:28px;
+}
+.pause-btn{
+  background:transparent;border:1px solid currentColor;
+  font-family:'Share Tech Mono',monospace;font-size:clamp(13px,2vw,17px);
+  letter-spacing:4px;padding:11px 38px;cursor:pointer;
+  transition:all 0.14s;margin:6px;user-select:none;display:block;
+}
+.pause-btn.green{color:#0ff;text-shadow:0 0 8px #0ff;border-color:rgba(0,255,255,0.6);}
+.pause-btn.green:hover{background:rgba(0,255,255,0.1);}
+.pause-btn.red{color:#f55;text-shadow:0 0 8px #f55;border-color:rgba(255,80,80,0.6);}
+.pause-btn.red:hover{background:rgba(255,80,80,0.1);}
+.pause-btn:active{transform:scale(0.96);}
+
+/* ─── RESULT ─── */
+#resultScreen{background:#03020f;}
+.res-wrap{
+  position:relative;z-index:5;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  width:94%;max-width:860px;
+  gap:12px;align-items:stretch;
+}
+/* 左パネル */
+.res-left{display:flex;flex-direction:column;gap:8px;}
+.res-score-panel{
+  background:rgba(0,12,40,0.9);
+  border:1px solid rgba(0,220,255,0.35);
+  padding:14px 18px;
+  box-shadow:0 0 20px rgba(0,180,255,0.1),inset 0 0 30px rgba(0,100,200,0.05);
+}
+.res-score-lbl{
+  font-family:'Share Tech Mono',monospace;
+  color:#0ff;font-size:clamp(8px,1.3vw,12px);letter-spacing:3px;margin-bottom:3px;
+}
+.res-score-val{
+  font-family:'Orbitron',monospace;font-weight:900;
+  color:#fff;font-size:clamp(26px,4.5vw,48px);
+  text-shadow:0 0 15px rgba(0,200,255,0.7);line-height:1;
+}
+.res-score-val .unit{font-size:0.4em;color:rgba(0,220,255,0.7);margin-left:6px;}
+/* ランクパネル（SCORE左揃え・ランク文字中央） */
+.res-rank-panel{
+  background:rgba(0,12,40,0.85);border:1px solid rgba(0,220,255,0.28);
+  padding:10px 18px;
+}
+.res-rank-lbl{font-family:'Share Tech Mono',monospace;color:rgba(0,220,255,0.6);font-size:clamp(8px,1.2vw,11px);letter-spacing:3px;text-align:left;}
+.res-rank{
+  font-family:'Orbitron',monospace;font-weight:900;
+  font-size:clamp(44px,7vw,72px);line-height:1;
+  width:100%;text-align:center;display:block;
+  animation:rankPop 0.45s cubic-bezier(0.175,0.885,0.32,1.275) both;
+}
+.res-rank.S{color:#ffd700;text-shadow:0 0 24px #ffd700,0 0 50px rgba(255,215,0,0.4);}
+.res-rank.A{color:#0ff;text-shadow:0 0 24px #0ff,0 0 50px rgba(0,255,255,0.35);}
+.res-rank.B{color:#0f0;text-shadow:0 0 24px #0f0;}
+.res-rank.C{color:#ff8c00;text-shadow:0 0 24px #ff8c00;}
+.res-stat-row{display:flex;justify-content:space-between;align-items:center;padding:8px 18px;background:rgba(0,12,40,0.8);border:1px solid rgba(0,220,255,0.2);}
+.res-stat-lbl{font-family:'Share Tech Mono',monospace;color:rgba(0,220,255,0.65);font-size:clamp(8px,1.3vw,11px);letter-spacing:2px;}
+.res-stat-val{font-family:'Orbitron',monospace;font-weight:700;color:#fff;font-size:clamp(13px,2vw,19px);}
+/* 誘惑カロリー行: 赤系で危険感を演出 */
+.res-stat-row.tempt .res-stat-lbl{color:rgba(255,120,80,0.75);}
+.res-stat-row.tempt .res-stat-val{color:#ff7755;text-shadow:0 0 8px rgba(255,80,40,0.6);}
+/* 0kcal完全勝利: 金色発光 */
+.res-stat-row.tempt.perfect .res-stat-lbl{color:rgba(255,215,0,0.85);letter-spacing:3px;}
+.res-stat-row.tempt.perfect .res-stat-val{
+  color:#ffd700;
+  text-shadow:0 0 12px #ffd700,0 0 28px rgba(255,200,0,0.6),0 0 50px rgba(255,180,0,0.3);
+  animation:goldPulse 1.8s ease-in-out infinite;
+}
+@keyframes goldPulse{
+  0%,100%{text-shadow:0 0 12px #ffd700,0 0 28px rgba(255,200,0,0.6);}
+  50%{text-shadow:0 0 20px #ffd700,0 0 45px rgba(255,200,0,0.9),0 0 70px rgba(255,180,0,0.5);}
+}
+/* 完全勝利ラベルテキスト置換用 */
+#dmg-perfect-badge{
+  display:inline-block;
+  font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;
+  color:#ffd700;background:rgba(255,200,0,0.12);
+  border:1px solid rgba(255,200,0,0.4);
+  padding:1px 6px;margin-left:6px;vertical-align:middle;
+  text-shadow:0 0 6px #ffd700;
+}
+.res-btns-row{display:flex;gap:8px;margin-top:auto;}
+.res-action-btn{
+  flex:1;background:transparent;
+  border:1px solid rgba(0,220,255,0.5);
+  color:#0ff;font-family:'Orbitron',monospace;font-weight:700;
+  font-size:clamp(10px,1.5vw,13px);letter-spacing:3px;
+  padding:10px 0;cursor:pointer;transition:all 0.14s;user-select:none;
+  text-shadow:0 0 8px #0ff;
+}
+.res-action-btn:hover{background:rgba(0,220,255,0.1);box-shadow:0 0 16px rgba(0,220,255,0.3);}
+.res-action-btn:active{transform:scale(0.96);}
+/* 右パネル: 全域アセットスロット */
+.res-right{display:flex;flex-direction:column;}
+.res-asset-slot{
+  flex:1;width:100%;
+  background:rgba(0,6,20,0.7);
+  border:1px dashed rgba(0,200,255,0.18);
+  display:flex;align-items:center;justify-content:center;
+  color:rgba(0,200,255,0.15);font-family:'Share Tech Mono',monospace;
+  font-size:10px;letter-spacing:3px;
+  min-height:200px;
+}
+
+/* ─── GAME UI ─── */
+#gameUI{position:absolute;inset:0;pointer-events:none;z-index:20;font-family:'Share Tech Mono',monospace;}
+#gameUI button{pointer-events:auto;}
+
+/* 左上: CALORIES SAVED */
+#topLeft{position:absolute;top:10px;left:10px;}
+#lbl-cal{color:rgba(0,200,255,0.7);font-size:clamp(7px,1.2vw,10px);letter-spacing:3px;font-family:'Orbitron',monospace;line-height:1.35;}
+#val-cal{
+  color:#fff;font-family:'Orbitron',monospace;font-weight:700;
+  font-size:clamp(18px,3.2vw,28px);
+  text-shadow:0 0 10px rgba(0,200,255,0.8);line-height:1.1;
+}
+#val-cal .unit{font-size:0.42em;color:rgba(0,200,255,0.65);margin-left:3px;}
+
+/* 上中央: CALORIE LIMIT */
+#topCenter{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:36%;min-width:180px;max-width:320px;}
+#lbl-hp{color:rgba(0,200,255,0.65);font-size:clamp(7px,1.1vw,9px);letter-spacing:3px;text-align:center;margin-bottom:3px;font-family:'Orbitron',monospace;}
+#hp-out{
+  width:100%;height:14px;
+  background:rgba(0,20,60,0.8);
+  border:1px solid rgba(0,200,255,0.4);
+  overflow:hidden;position:relative;
+}
+#hp-out::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent,transparent 18px,rgba(0,200,255,0.06) 18px,rgba(0,200,255,0.06) 19px);}
+#hp-in{height:100%;transition:width 0.22s,background 0.3s;position:relative;}
+#hp-in::after{content:'';position:absolute;inset:0 0 50% 0;background:rgba(255,255,255,0.18);}
+#txt-hp{color:rgba(0,200,255,0.6);font-size:clamp(7px,1vw,9px);text-align:center;margin-top:3px;letter-spacing:2px;}
+
+/* 右上: STAGE / TIME / PAUSE */
+#topRight{position:absolute;top:8px;right:10px;text-align:right;}
+#ui-stage{
+  font-family:'Orbitron',monospace;
+  color:#ff0;font-size:clamp(8px,1.2vw,11px);letter-spacing:3px;
+  text-shadow:0 0 8px #ff0;
+}
+#ui-time{
+  font-family:'Orbitron',monospace;font-weight:700;
+  color:#fff;font-size:clamp(20px,4vw,34px);
+  text-shadow:0 0 12px rgba(0,200,255,0.9);
+  line-height:1;margin:2px 0;
+}
+#ui-time.warn{color:#f55;text-shadow:0 0 16px #f55;animation:timePulse 0.5s infinite;}
+/* ポーズ: 角丸正方形ネオンボタン（右寄せ・大きめ） */
+#ui-pause{
+  display:flex;align-items:center;justify-content:center;
+  width:48px;height:48px;
+  background:rgba(0,10,35,0.8);
+  border:1.5px solid rgba(0,200,255,0.65);
+  border-radius:10px;
+  cursor:pointer;transition:all 0.13s;margin-top:5px;
+  margin-left:auto;
+  box-shadow:0 0 12px rgba(0,180,255,0.25),inset 0 0 10px rgba(0,150,255,0.07);
+  position:relative;overflow:hidden;
+}
+#ui-pause::before,#ui-pause::after{
+  content:'';position:absolute;
+  width:5px;height:18px;
+  background:rgba(0,220,255,0.92);
+  border-radius:2px;top:50%;transform:translateY(-50%);
+  box-shadow:0 0 7px rgba(0,220,255,0.75);
+}
+#ui-pause::before{left:13px;}
+#ui-pause::after{right:13px;}
+#ui-pause:hover{background:rgba(0,180,255,0.18);border-color:#0ff;box-shadow:0 0 22px rgba(0,200,255,0.55),inset 0 0 14px rgba(0,150,255,0.14);}
+#ui-pause:active{transform:scale(0.93);background:rgba(0,200,255,0.26);}
+
+/* COMBO */
+#combo-area{position:absolute;top:48px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;transition:opacity 0.22s;}
+#combo-num{font-family:'Orbitron',monospace;font-weight:900;color:#ff0;font-size:clamp(16px,3.5vw,28px);text-shadow:0 0 14px #ff0;letter-spacing:2px;}
+#combo-lbl{color:rgba(255,200,0,0.55);font-size:8px;letter-spacing:3px;}
+
+/* CROSSHAIR */
+#crosshair{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);width:50px;height:50px;pointer-events:none;}
+#crosshair::before{content:'';position:absolute;width:1px;height:100%;left:50%;transform:translateX(-50%);background:rgba(0,255,255,0.5);}
+#crosshair::after{content:'';position:absolute;width:100%;height:1px;top:50%;transform:translateY(-50%);background:rgba(0,255,255,0.5);}
+.ch-dot{width:4px;height:4px;background:#0ff;border-radius:50%;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px #0ff;}
+.ch-br-tl,.ch-br-tr,.ch-br-bl,.ch-br-br{position:absolute;width:12px;height:12px;border-color:#0ff;border-style:solid;}
+.ch-br-tl{top:0;left:0;border-width:2px 0 0 2px;}
+.ch-br-tr{top:0;right:0;border-width:2px 2px 0 0;}
+.ch-br-bl{bottom:0;left:0;border-width:0 0 2px 2px;}
+.ch-br-br{bottom:0;right:0;border-width:0 2px 2px 0;}
+
+/* OVERLAYS */
+#cd-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:25;}
+#cd-num{font-family:'Orbitron',monospace;font-weight:900;color:#ffe566;font-size:clamp(90px,20vw,160px);text-shadow:0 0 24px rgba(255,220,80,0.7),0 0 50px rgba(255,200,0,0.3);}
+#go-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(180,0,0,0.18);pointer-events:none;z-index:24;}
+#go-txt{font-family:'Orbitron',monospace;font-weight:900;color:#f55;font-size:clamp(28px,6.5vw,56px);letter-spacing:6px;text-shadow:0 0 28px #f55;animation:pulse 0.55s infinite;}
+#cl-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:24;}
+#cl-txt{font-family:'Orbitron',monospace;font-weight:900;color:#0ff;font-size:clamp(24px,5.5vw,48px);letter-spacing:4px;text-shadow:0 0 35px #0ff;animation:pulse 0.48s infinite;}
+#dmg-flash{position:absolute;inset:0;pointer-events:none;z-index:23;opacity:0;background:radial-gradient(ellipse at center,rgba(255,0,0,0.22),rgba(255,0,0,0.06));transition:opacity 0.05s;}
+
+/* KEYFRAMES */
+@keyframes logoFlicker{0%,88%,100%{opacity:1;}89%,92%{opacity:0.2;}90%,93%{opacity:1;}91%{opacity:0.45;}}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.07);}}
+@keyframes rankPop{0%{transform:scale(0.15);opacity:0;}65%{transform:scale(1.25);}100%{transform:scale(1);opacity:1;}}
+@keyframes timePulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+</style>
+</head>
+<body>
+<div id="scanlines"></div>
+<div class="scan-bar"></div>
+
+<!-- BG / GAME CANVASES -->
+<canvas id="bgCanvas"></canvas>
+<canvas id="gameCanvas"></canvas>
+<!-- extra canvas for title/stage/result BG -->
+<canvas id="title-canvas" style="position:absolute;inset:0;z-index:2;display:none;pointer-events:none;"></canvas>
+
+<!-- ═══ TITLE ═══ -->
+<div id="titleScreen" class="screen active">
+  <div class="title-content">
+    <div class="title-logo-wrap">
+      <h1>MIDNIGHT<br>DEFENSE</h1>
+      <h2>― 深夜食欲防衛戦 ―</h2>
+    </div>
+    <button class="title-start-btn" id="btnStart">► &nbsp;START</button>
+  </div>
+</div>
+
+<!-- ═══ STAGE SELECT ═══ -->
+<div id="stageScreen" class="screen">
+  <div class="sel-wrap">
+    <div class="sel-ttl">STAGE SELECT</div>
+    <div class="stage-grid" id="stageGrid"></div>
+    <button class="sel-back-btn" id="btnBack">◄ &nbsp;BACK</button>
+  </div>
+</div>
+
+<!-- ═══ PAUSE ═══ -->
+<div id="pauseScreen" class="screen">
+  <div class="pause-ttl">PAUSED</div>
+  <button class="pause-btn green" id="btnContinue">► &nbsp;CONTINUE</button>
+  <button class="pause-btn red" id="btnRetire">✖ &nbsp;RETIRE</button>
+</div>
+
+<!-- ═══ RESULT ═══ -->
+<div id="resultScreen" class="screen">
+  <div class="res-wrap">
+    <!-- 左: スコア＋ランク＋統計＋ボタン -->
+    <div class="res-left">
+      <div class="res-score-panel">
+        <div class="res-score-lbl">CALORIES SAVED</div>
+        <div class="res-score-val"><span id="resCal">0</span><span class="unit">kcal</span></div>
+      </div>
+      <div class="res-rank-panel">
+        <div class="res-rank-lbl">SCORE</div>
+        <div class="res-rank" id="resRank">S</div>
+      </div>
+      <div class="res-stat-row">
+        <span class="res-stat-lbl">撃破数</span>
+        <span class="res-stat-val" id="resKills">—</span>
+      </div>
+      <div class="res-stat-row tempt">
+        <span class="res-stat-lbl">誘惑に負けたカロリー</span>
+        <span class="res-stat-val" id="resDmg">—</span>
+      </div>
+      <div class="res-btns-row">
+        <button class="res-action-btn" id="btnStage">► STAGE</button>
+        <button class="res-action-btn" id="btnRetry">► RETRY</button>
+      </div>
+    </div>
+    <!-- 右: アセットスロット全域 -->
+    <div class="res-right">
+      <div class="res-asset-slot" id="resAssetSlot">ASSET SLOT</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ GAME UI ═══ -->
+<div id="gameUI" style="display:none;">
+  <div id="topLeft">
+    <div id="lbl-cal">CALORIES<br>SAVED</div>
+    <div id="val-cal">0<span class="unit">kcal</span></div>
+  </div>
+  <div id="topCenter">
+    <div id="lbl-hp">CALORIE LIMIT</div>
+    <div id="hp-out"><div id="hp-in"></div></div>
+    <div id="txt-hp">2000 / 2000</div>
+  </div>
+  <div id="topRight">
+    <div id="ui-stage">ST.1 SWEETS</div>
+    <div id="ui-time">1:00</div>
+    <button id="ui-pause" aria-label="PAUSE"></button>
+  </div>
+  <div id="combo-area" style="opacity:0;">
+    <div id="combo-num">x2</div>
+    <div id="combo-lbl">COMBO</div>
+  </div>
+  <div id="crosshair">
+    <div class="ch-dot"></div>
+    <div class="ch-br-tl"></div><div class="ch-br-tr"></div>
+    <div class="ch-br-bl"></div><div class="ch-br-br"></div>
+  </div>
+  <div id="cd-overlay"><div id="cd-num">3</div></div>
+  <div id="go-overlay"><div id="go-txt">GAME OVER</div></div>
+  <div id="cl-overlay"><div id="cl-txt">STAGE CLEAR!</div></div>
+  <div id="dmg-flash"></div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   CONFIG
+═══════════════════════════════════════════════ */
+const CFG={
+  MAX_HP:2000, GAME_TIME:60,
+  BASE_APPROACH:6.5, WARN_TIME:2.2,
+  COMBO_MS:3000, BASE_R:42,           // 22→42（約2倍サイズ）
+  BULLET_SPEED:2200, PLAYER_Y:0.84,
+};
+
+const STAGES=[
+  // intervals: [0-10s, 10-30s, 30-45s, 45s+]  maxOn: 同時最大出現数  rushCap: ラッシュ時上限
+  {id:1,name:'甘い罠の遊園地',en:'SWEETS', label:'ST.1 SWEETS',icon:'🍰',diff:'★☆☆ EASY',  diffColor:'#0f0',color:'#c060ff',roadColor:'#8800cc',
+   intervals:[1.4, 1.8, 1.4, 1.1], maxOn:[2, 3, 4, 5], rushCap:7},
+  {id:2,name:'炭水化物の山',  en:'CARBS',  label:'ST.2 CARBS', icon:'🍔',diff:'★★☆ NORMAL',diffColor:'#ff0',color:'#ff8800',roadColor:'#aa4400',
+   intervals:[1.1, 1.4, 1.1, 0.9], maxOn:[3, 5, 6, 7], rushCap:10},
+  {id:3,name:'脂質のジャングル',en:'FAT', label:'ST.3 FAT',   icon:'🥩',diff:'★★★ HARD',  diffColor:'#f80',color:'#00ff88',roadColor:'#006633',
+   intervals:[1.0, 1.3, 1.0, 0.8], maxOn:[3, 5, 6, 7], rushCap:10},
+  {id:4,name:'アルコールの海',en:'IZAKAYA',label:'ST.4 IZAKAYA',icon:'🍺',diff:'💀 HELL',   diffColor:'#f55',color:'#00aaff',roadColor:'#0044aa',
+   intervals:[0.9, 1.2, 0.9, 0.75],maxOn:[4, 6, 7, 8], rushCap:12},
+];
+
+const EM=[
+  {stage:1,food:'果物',    file:'fruit.png',        kcal:80,  hp:1,speed:1.0,rare:2.0,size:1.0,color:'#ff6b6b'},
+  {stage:1,food:'アイス',  file:'soda_ice.png',     kcal:80,  hp:1,speed:1.0,rare:1.0,size:1.0,color:'#7fd8ff'},
+  {stage:1,food:'マカロン',file:'macaron.png',       kcal:60,  hp:1,speed:1.0,rare:1.0,size:1.0,color:'#ffb7c5'},
+  {stage:1,food:'プリン',  file:'pudding.png',       kcal:200, hp:1,speed:1.0,rare:1.0,size:1.0,color:'#ffd93d'},
+  {stage:1,food:'ケーキ',  file:'shortcake.png',    kcal:350, hp:1,speed:1.0,rare:0.5,size:1.0,color:'#ff4d6d'},
+  {stage:2,food:'パン',    file:'bread.png',         kcal:150, hp:1,speed:1.5,rare:1.0,size:1.0,color:'#d4a96a'},
+  {stage:2,food:'おにぎり',file:'onigiri.png',       kcal:200, hp:1,speed:1.5,rare:1.0,size:1.0,color:'#e0e0e0'},
+  {stage:2,food:'パスタ',  file:'pasta.png',         kcal:500, hp:1,speed:1.0,rare:1.0,size:1.0,color:'#f5c77e'},
+  {stage:2,food:'バーガー',file:'hamburger.png',     kcal:350, hp:1,speed:1.0,rare:1.0,size:1.0,color:'#c8702a'},
+  {stage:2,food:'ラーメン',file:'shoyu_ramen.png',  kcal:750, hp:1,speed:1.0,rare:0.5,size:2.0,color:'#b05c1a'},
+  {stage:3,food:'バター',  file:'butter.png',        kcal:350, hp:1,speed:1.0,rare:1.0,size:1.0,color:'#ffe066'},
+  {stage:3,food:'ポテト',  file:'french_fries.png', kcal:250, hp:1,speed:1.0,rare:1.0,size:1.0,color:'#ffd166'},
+  {stage:3,food:'ステーキ',file:'steak.png',         kcal:500, hp:1,speed:1.0,rare:1.0,size:1.0,color:'#9c3c2c'},
+  {stage:3,food:'唐揚げ',  file:'karaage.png',       kcal:350, hp:1,speed:1.0,rare:1.0,size:1.0,color:'#c8902a'},
+  {stage:3,food:'背脂麺',  file:'backfat_ramen.png',kcal:1100,hp:2,speed:1.0,rare:0.5,size:2.0,color:'#ff4500'},
+  {stage:4,food:'ビール',  file:'beer.png',          kcal:200, hp:1,speed:1.5,rare:2.0,size:1.0,color:'#ffd700'},
+  {stage:4,food:'ワイン',  file:'wine.png',          kcal:150, hp:1,speed:1.5,rare:2.0,size:1.0,color:'#c060ff'},
+  {stage:4,food:'テキーラ',file:'tequila.png',       kcal:100, hp:1,speed:1.5,rare:1.0,size:0.8,color:'#c6ff5e'},
+  {stage:4,food:'チーズ盛',file:'cheese_plate.png', kcal:800, hp:2,speed:1.0,rare:1.0,size:2.0,color:'#ffe066'},
+  {stage:4,food:'ピザ',    file:'pizza.png',         kcal:1200,hp:2,speed:1.0,rare:0.5,size:2.0,color:'#ff6040'},
+];
+const POOLS={};
+for(let s=1;s<=4;s++){
+  POOLS[s]=[];
+  EM.filter(e=>e.stage===s).forEach(e=>{const w=Math.round(e.rare*10);for(let i=0;i<w;i++)POOLS[s].push(e);});
+}
+
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+let gs={stage:0};
+let enemies=[],bullets=[],parts=[],floats=[];
+let spawnT=0,lastT=0,raf=null;
+let shakeX=0,shakeY=0,shakeMag=0;
+let cdActive=false,cdTimer=null;
+
+/* ═══════════════════════════════════════════════
+   CANVAS REFS
+═══════════════════════════════════════════════ */
+const bgC=document.getElementById('bgCanvas'),bgX=bgC.getContext('2d');
+const gc=document.getElementById('gameCanvas'),ctx=gc.getContext('2d');
+const tc=document.getElementById('title-canvas'),tx=tc.getContext('2d');
+let bgData={stars:[],buildings:[],rain:[]};
+
+function resize(){
+  const W=window.innerWidth,H=window.innerHeight;
+  bgC.width=gc.width=tc.width=W;
+  bgC.height=gc.height=tc.height=H;
+  buildBGData();
+  const si=gs.stage||0;
+  drawNeonCityBG(bgX,W,H,STAGES[si]);
+}
+window.addEventListener('resize',resize);
+
+/* ═══════════════════════════════════════════════
+   BACKGROUND — ネオン都市（左右対称・奥行き）
+═══════════════════════════════════════════════ */
+function buildBGData(){
+  const W=bgC.width,H=bgC.height;
+  // 星
+  bgData.stars=[];
+  for(let i=0;i<80;i++) bgData.stars.push({x:Math.random()*W,y:Math.random()*H*0.55,r:Math.random()*1.2+0.2,b:Math.random()});
+  // 雨粒
+  bgData.rain=[];
+  for(let i=0;i<120;i++) bgData.rain.push({
+    x:Math.random()*W,y:Math.random()*H,
+    len:8+Math.random()*18,speed:300+Math.random()*200,
+    alpha:0.08+Math.random()*0.18
+  });
+  // ビル（左右対称ペアで生成）
+  bgData.buildings=[];
+  const pairs=10;
+  for(let i=0;i<pairs;i++){
+    const t=i/pairs; // 0=奥 1=手前
+    const depth=1-t;
+    const w=12+depth*40;
+    const h=H*(0.12+depth*0.3)+Math.random()*H*0.1;
+    // 左右オフセット（奥ほど中央寄り）
+    const xOff=(W/2)*(0.1+depth*0.45)+Math.random()*W*0.06;
+    bgData.buildings.push(
+      {x:W/2-xOff-w,w,h,depth,side:'L'},
+      {x:W/2+xOff,   w,h,depth,side:'R'}
+    );
+  }
+  bgData.buildings.sort((a,b)=>a.depth-b.depth);
+}
+
+function drawNeonCityBG(cx,W,H,st){
+  // 空グラデーション
+  const sky=cx.createLinearGradient(0,0,0,H*0.72);
+  sky.addColorStop(0,'#000008');
+  sky.addColorStop(0.4,'#050010');
+  sky.addColorStop(0.8,'#0a0020');
+  sky.addColorStop(1,'#000');
+  cx.fillStyle=sky;cx.fillRect(0,0,W,H);
+
+  // 星
+  bgData.stars.forEach(s=>{
+    cx.beginPath();cx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    cx.fillStyle=`rgba(200,200,255,${0.25+s.b*0.5})`;cx.fill();
+  });
+
+  // パース収束線（道路奥から）
+  const vp={x:W/2,y:H*0.55}; // 消失点
+  cx.strokeStyle=`${st.color}18`;cx.lineWidth=1;
+  for(let i=0;i<16;i++){
+    const bx=W*i/15;
+    cx.beginPath();cx.moveTo(vp.x,vp.y);cx.lineTo(bx,H);cx.stroke();
+  }
+
+  // ビル（奥→手前の順）
+  bgData.buildings.forEach(b=>{
+    const d=b.depth;
+    const bTop=H*0.7-b.h;
+    // ビル本体
+    const bGrad=cx.createLinearGradient(b.x,bTop,b.x+b.w,bTop);
+    bGrad.addColorStop(0,'#000d20');bGrad.addColorStop(1,'#000818');
+    cx.fillStyle=bGrad;cx.fillRect(b.x,bTop,b.w,b.h);
+
+    // 窓ライト
+    const wW=Math.max(2,b.w*0.25),wH=Math.max(2,wW*1.4),wGapX=b.w*0.35,wGapY=wH*1.8;
+    for(let wy=bTop+4;wy<H*0.68;wy+=wGapY){
+      for(let wx=b.x+4;wx<b.x+b.w-wW;wx+=wGapX){
+        if(Math.random()>0.35){
+          const lit=Math.random()>0.3;
+          if(lit){
+            const wc=Math.random()>0.5?st.color:`#ff${Math.floor(Math.random()*100+100).toString(16)}40`;
+            cx.fillStyle=wc+'99';cx.fillRect(wx,wy,wW,wH);
+          }
+        }
+      }
+    }
+
+    // 屋上ネオンライン
+    cx.strokeStyle=st.color+(d>0.5?'88':'44');
+    cx.lineWidth=d*1.5+0.5;
+    cx.strokeRect(b.x,bTop,b.w,1);
+
+    // 垂直ネオンサイン（手前ほど）
+    if(d>0.6&&b.w>20){
+      cx.save();
+      cx.fillStyle=st.color+'55';
+      cx.fillRect(b.x+b.w*0.3,bTop+4,b.w*0.4,b.h*0.15);
+      cx.restore();
+    }
+  });
+
+  // 地面 + 雨反射
+  const road=H*0.7;
+  cx.fillStyle='#050510';cx.fillRect(0,road,W,H-road);
+  // 道路中央線（パース）
+  const rl=cx.createLinearGradient(0,road,0,H);
+  rl.addColorStop(0,st.color+'55');rl.addColorStop(1,st.color+'00');
+  cx.strokeStyle=rl;cx.lineWidth=1;
+  cx.setLineDash([12,14]);
+  cx.beginPath();cx.moveTo(W/2,road);cx.lineTo(W/2,H);cx.stroke();
+  cx.setLineDash([]);
+
+  // 地面反射グロー（ビルの光が床に映る）
+  bgData.buildings.forEach(b=>{
+    if(b.depth<0.3) return;
+    const rx=b.x+b.w/2;
+    const rg=cx.createRadialGradient(rx,H*0.71,0,rx,H*0.71,b.w*2);
+    rg.addColorStop(0,st.color+'22');rg.addColorStop(1,'transparent');
+    cx.fillStyle=rg;cx.fillRect(b.x-b.w,road,b.w*3,H-road);
+  });
+
+  // 中央消失点グロー
+  const vg=cx.createRadialGradient(W/2,H*0.55,0,W/2,H*0.55,W*0.3);
+  vg.addColorStop(0,st.color+'1a');vg.addColorStop(1,'transparent');
+  cx.fillStyle=vg;cx.fillRect(0,H*0.3,W,H*0.5);
+
+  // 雨
+  cx.strokeStyle='rgba(160,180,255,0.12)';cx.lineWidth=0.8;
+  bgData.rain.forEach(r=>{
+    cx.globalAlpha=r.alpha;
+    cx.beginPath();cx.moveTo(r.x,r.y);cx.lineTo(r.x-2,r.y+r.len);cx.stroke();
+  });
+  cx.globalAlpha=1;
+}
+
+// 雨アニメ
+let rainRaf=null;
+function animateRain(){
+  const W=bgC.width,H=bgC.height;
+  const si=gs.stage||0;
+  drawNeonCityBG(bgX,W,H,STAGES[si]);
+  bgData.rain.forEach(r=>{
+    r.y+=0.8;if(r.y>H){r.y=-r.len;r.x=Math.random()*W;}
+  });
+  rainRaf=requestAnimationFrame(animateRain);
+}
+
+/* ═══════════════════════════════════════════════
+   SCREEN MANAGEMENT
+═══════════════════════════════════════════════ */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('gameUI').style.display='none';
+  const el=document.getElementById(id+'Screen');
+  if(el) el.classList.add('active');
+  // 雨アニメ: ゲーム中は停止（gameLoop内でbg描画）
+  if(id==='title'||id==='stage'||id==='result'){
+    if(!rainRaf) animateRain();
+  }
+}
+
+function buildCards(){
+  const g=document.getElementById('stageGrid');g.innerHTML='';
+  STAGES.forEach((st,i)=>{
+    const foods=EM.filter(e=>e.stage===st.id).map(e=>e.food).join(' · ');
+    const d=document.createElement('div');d.className='sc';
+    d.innerHTML=`<span class="sc-icon">${st.icon}</span>
+      <div class="sc-en">${st.en}</div>
+      <div class="sc-name">${st.name}</div>
+      <div class="sc-diff" style="color:${st.diffColor}">${st.diff}</div>
+      <div class="sc-foods">${foods}</div>`;
+    const go=()=>startGame(i);
+    d.addEventListener('click',go);d.addEventListener('touchend',e=>{e.preventDefault();go();});
+    g.appendChild(d);
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   HUD
+═══════════════════════════════════════════════ */
+function fmtTime(s){const m=Math.floor(s/60),ss=Math.floor(s%60);return`${m}:${ss<10?'0':''}${ss}`;}
+
+function updateHUD(){
+  document.getElementById('val-cal').innerHTML=gs.score.toLocaleString()+'<span class="unit">kcal</span>';
+  const pct=Math.max(0,gs.hp/CFG.MAX_HP*100);
+  const bar=document.getElementById('hp-in');
+  bar.style.width=pct+'%';
+  const r=pct<50?255:Math.round(255-(pct-50)*2.5);
+  const g2=pct>50?200:Math.round(pct*3.5);
+  bar.style.background=`linear-gradient(90deg,rgb(${r},${Math.min(g2,200)},40),rgb(${Math.min(r+20,255)},${Math.min(g2+30,220)},60))`;
+  document.getElementById('txt-hp').textContent=`${gs.hp} / ${CFG.MAX_HP}`;
+  const tel=document.getElementById('ui-time');
+  tel.textContent=fmtTime(gs.timeLeft);
+  tel.classList.toggle('warn',gs.timeLeft<=10);
+}
+
+function updateComboUI(){
+  const ca=document.getElementById('combo-area');
+  if(gs.combo>=2){
+    ca.style.opacity='1';
+    const cn=document.getElementById('combo-num');
+    cn.textContent='x'+gs.combo;
+    const sc=1+Math.min(gs.combo*0.04,0.55);
+    cn.style.transform=`scale(${sc})`;
+    setTimeout(()=>cn.style.transform='scale(1)',100);
+  } else ca.style.opacity='0';
+}
+
+function flashDamage(){
+  const f=document.getElementById('dmg-flash');
+  f.style.opacity='1';setTimeout(()=>f.style.opacity='0',90);
+}
+
+/* ═══════════════════════════════════════════════
+   GAME CONTROL
+═══════════════════════════════════════════════ */
+function startGame(si){
+  gs={stage:si,hp:CFG.MAX_HP,score:0,kills:0,timeLeft:CFG.GAME_TIME,
+      running:true,paused:false,combo:0,maxCombo:0,comboTimer:null,
+      cleared:false,retired:false,cdShown:false,rushStarted:false,
+      damageTaken:0}; // 誘惑に負けたカロリー累計
+  enemies=[];bullets=[];parts=[];floats=[];
+  spawnT=0;shakeMag=0;cdActive=false;
+  if(cdTimer){clearTimeout(cdTimer);cdTimer=null;}
+  if(rainRaf){cancelAnimationFrame(rainRaf);rainRaf=null;}
+
+  buildBGData();
+  drawNeonCityBG(bgX,bgC.width,bgC.height,STAGES[si]);
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('gameUI').style.display='block';
+  ['go-overlay','cl-overlay','cd-overlay'].forEach(id=>document.getElementById(id).style.display='none');
+  document.getElementById('dmg-flash').style.opacity='0';
+  document.getElementById('ui-stage').textContent=STAGES[si].label;
+  document.getElementById('ui-time').classList.remove('warn');
+  updateHUD();
+  if(raf) cancelAnimationFrame(raf);
+  lastT=performance.now();
+  raf=requestAnimationFrame(loop);
+}
+
+function pauseGame(){if(!gs.running||gs.paused)return;gs.paused=true;showScreen('pause');document.getElementById('gameUI').style.display='block';}
+function resumeGame(){gs.paused=false;document.getElementById('pauseScreen').classList.remove('active');lastT=performance.now();raf=requestAnimationFrame(loop);}
+function retireGame(){
+  gs.running=false;gs.retired=true;
+  if(raf)cancelAnimationFrame(raf);
+  if(cdTimer){clearTimeout(cdTimer);cdTimer=null;}
+  cdActive=false;
+  showScreen('stage');
+}
+function retryGame(){startGame(gs.stage);}
+
+function showResult(){
+  const dmg=gs.damageTaken||0;
+  document.getElementById('resCal').textContent=gs.score.toLocaleString();
+  document.getElementById('resKills').textContent=gs.kills+' 体';
+
+  // 誘惑カロリー行: 0kcalなら完全勝利演出
+  const dmgRow=document.querySelector('.res-stat-row.tempt');
+  const dmgVal=document.getElementById('resDmg');
+  const dmgLbl=dmgRow.querySelector('.res-stat-lbl');
+  if(dmg===0){
+    dmgRow.classList.add('perfect');
+    dmgVal.textContent='0 kcal';
+    dmgLbl.innerHTML='誘惑に打ち勝った！ <span id="dmg-perfect-badge">PERFECT</span>';
+    // 金色キラキラパーティクルを画面上で少し遅れて発火
+    setTimeout(()=>spawnGoldSparkles(),400);
+  } else {
+    dmgRow.classList.remove('perfect');
+    dmgVal.textContent=dmg.toLocaleString()+' kcal';
+    dmgLbl.textContent='誘惑に負けたカロリー';
+  }
+
+  let rank='C';
+  if(gs.cleared) rank=gs.hp>=CFG.MAX_HP?'S':gs.hp>=CFG.MAX_HP*0.5?'A':'B';
+  const re=document.getElementById('resRank');
+  re.textContent=rank;re.className='res-rank '+rank;
+  re.style.animation='none';void re.offsetWidth;
+  re.style.animation='rankPop 0.45s cubic-bezier(0.175,0.885,0.32,1.275) both';
+  showScreen('result');
+  // ランク画面のパーティクルをゲームcanvasで描画し続けるため
+  // resultループを開始（パーティクルだけ動かす）
+  if(raf) cancelAnimationFrame(raf);
+  lastT=performance.now();
+  raf=requestAnimationFrame(resultLoop);
+}
+
+// リザルト画面専用ループ（パーティクルのみ更新・描画）
+function resultLoop(now){
+  const dt=Math.min((now-lastT)/1000,0.05);lastT=now;
+  updateParts(dt);
+  const W=gc.width,H=gc.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.save();drawParts();ctx.restore();
+  if(parts.length>0) raf=requestAnimationFrame(resultLoop);
+  else raf=null;
+}
+
+// 金色キラキラパーティクル（リザルト画面用）
+function spawnGoldSparkles(){
+  const W=gc.width,H=gc.height;
+  const colors=['#ffd700','#fff8a0','#ffec40','#ffffff','#ffe066'];
+  // 画面全体に広範囲で降り注ぐ
+  for(let i=0;i<80;i++){
+    const x=W*0.05+Math.random()*W*0.9;
+    const y=H*0.1+Math.random()*H*0.6;
+    const a=(Math.random()-0.5)*Math.PI*2;
+    const sp=20+Math.random()*90;
+    parts.push({
+      x,y,
+      vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-30,
+      life:1,ml:0.8+Math.random()*0.8,
+      sz:1.5+Math.random()*4,
+      color:colors[Math.floor(Math.random()*colors.length)],
+      ring:false,
+    });
+  }
+  // 中央付近にリング爆発
+  parts.push({x:W*0.35,y:H*0.5,vx:0,vy:0,life:1,ml:0.5,sz:0,sr:H*0.15,color:'#ffd700',ring:true});
+  parts.push({x:W*0.35,y:H*0.5,vx:0,vy:0,life:1,ml:0.7,sz:0,sr:H*0.09,color:'#fff8a0',ring:true});
+  // ループが止まっていれば再起動
+  if(!raf){lastT=performance.now();raf=requestAnimationFrame(resultLoop);}
+}
+
+/* ═══════════════════════════════════════════════
+   SPAWN
+═══════════════════════════════════════════════ */
+// フェーズ: 0=序盤, 1=中盤, 2=後半, 3=終盤, 4=ラッシュ（残り20秒〜）, 5=超ラッシュ（残り13秒〜）
+function getPhase(){
+  const el=CFG.GAME_TIME-gs.timeLeft;
+  if(gs.timeLeft<=13) return 5; // 超ラッシュ優先
+  if(gs.timeLeft<=20) return 4; // ラッシュ
+  return el<10?0:el<30?1:el<45?2:3;
+}
+
+function spawnEnemy(){
+  if(gs.timeLeft<=5)return;  // 残り5秒でスポーン停止
+  const ph=getPhase();
+  const st=STAGES[gs.stage];
+  const isRush=(ph===4);
+  const isSuperRush=(ph===5);
+
+  // ラッシュ(ph4): interval×0.5、maxOn×1.8
+  // 超ラッシュ(ph5): interval×0.33、maxOn×2.7（さらに1.5倍）
+  let baseInterval, baseMaxOn;
+  if(isSuperRush){
+    baseInterval = st.intervals[3]*0.33;
+    baseMaxOn    = Math.min(Math.round(st.maxOn[3]*2.7), st.rushCap+3);
+  } else if(isRush){
+    baseInterval = st.intervals[3]*0.5;
+    baseMaxOn    = Math.min(Math.round(st.maxOn[3]*1.8), st.rushCap);
+  } else {
+    baseInterval = st.intervals[Math.min(ph,3)];
+    baseMaxOn    = st.maxOn[ph];
+  }
+
+  if(enemies.length>=baseMaxOn)return;
+  const pool=POOLS[gs.stage+1];
+  if(!pool||!pool.length)return;
+  const def=pool[Math.floor(Math.random()*pool.length)];
+  const W=gc.width,H=gc.height;
+
+  // ── 出現位置: 上・左・右ベース（下方向＆上1/10除外）──────────
+  // 上1/10: UIエリア（HPバー等）と重なるため除外
+  // 下20%: プレイヤーエリアのため除外
+  const minY=H*0.12;   // 上端UIを避ける（画面高さの12%以下には出ない）
+  const maxY=H*0.55;   // 画面中段まで（下方向出現なし）
+  const minX=28, maxX=W-28;
+
+  const r=Math.random();
+  let sx,sy;
+  if(r<0.28){
+    // 上帯（UIの下から少し入った位置・横全体にばらける）
+    sx=minX+Math.random()*(maxX-minX);
+    sy=minY+Math.random()*H*0.06;         // minYから画面高さ6%の帯の中
+  } else if(r<0.44){
+    // 左端（高さは上帯〜中段）
+    sx=minX+Math.random()*55;
+    sy=minY+Math.random()*(maxY-minY);
+  } else if(r<0.60){
+    // 右端（高さは上帯〜中段）
+    sx=maxX-Math.random()*55;
+    sy=minY+Math.random()*(maxY-minY);
+  } else if(r<0.72){
+    // 上部中央帯（横広め）
+    sx=W*0.18+Math.random()*W*0.64;
+    sy=minY+Math.random()*H*0.14;
+  } else if(r<0.83){
+    // 右寄り上〜中
+    sx=W*0.52+Math.random()*W*0.38;
+    sy=minY+Math.random()*(maxY-minY)*0.7;
+  } else if(r<0.93){
+    // 左寄り上〜中
+    sx=W*0.1+Math.random()*W*0.32;
+    sy=minY+Math.random()*(maxY-minY)*0.7;
+  } else {
+    // 中央寄り近め（近距離から来るパターン）
+    sx=W*0.28+Math.random()*W*0.44;
+    sy=minY+Math.random()*H*0.1;
+  }
+
+  // 到達点: 照準エリア（画面中央上寄り）へ緩やかに収束
+  // scatterを大きめにして「ばらけた感」を維持
+  const cx=W/2, cy=H*0.42;
+  const scatter=0.18+Math.random()*0.14; // 0.18〜0.32でばらつき
+  const tx=cx+(sx-cx)*scatter+(Math.random()-0.5)*W*0.26;
+  const ty=cy+(sy-cy)*scatter+(Math.random()-0.5)*H*0.18;
+  enemies.push({def,sx,sy,tx,ty,x:sx,y:sy,progress:0,hp:def.hp,maxHp:def.hp,
+    approachSec:CFG.BASE_APPROACH/def.speed,hitFlash:0,warnPhase:0,id:Math.random()});
+}
+
+/* ═══════════════════════════════════════════════
+   UPDATE
+═══════════════════════════════════════════════ */
+function updateEnemies(dt){
+  for(let i=enemies.length-1;i>=0;i--){
+    const e=enemies[i];
+    e.progress+=dt/e.approachSec;
+    if(e.hitFlash>0)e.hitFlash=Math.max(0,e.hitFlash-dt*6);
+    const tta=(1-e.progress)*e.approachSec;
+    if(tta<=CFG.WARN_TIME)e.warnPhase+=dt*7;
+    const t=Math.min(e.progress,1);
+    const ease=t<0.5?2*t*t:-1+(4-2*t)*t;
+    e.x=e.sx+(e.tx-e.sx)*ease;e.y=e.sy+(e.ty-e.sy)*ease;
+    if(e.progress>=1){
+      gs.hp=Math.max(0,gs.hp-e.def.kcal);
+      gs.damageTaken=(gs.damageTaken||0)+e.def.kcal; // 累計ダメージ記録
+      addFloat(e.x,e.y,'‐'+e.def.kcal+'kcal','#f55');
+      doBurst(e.x,e.y,'#ff2200',14);doShake(12);flashDamage();
+      enemies.splice(i,1);gs.combo=0;updateComboUI();
+      if(gs.hp<=0&&gs.running)triggerGO();
+    }
+  }
+}
+
+// 弾は視覚演出専用（当たり判定なし）— 判定は handleTap で即時処理
+// lifeで短距離フェードアウト、超高速で瞬間的な発射エフェクトに
+function updateBullets(dt){
+  for(let i=bullets.length-1;i>=0;i--){
+    const b=bullets[i];
+    b.life-=dt*5.5;         // 約0.18秒で消滅 → 短飛距離
+    if(b.life<=0){bullets.splice(i,1);continue;}
+    b.x+=b.vx*CFG.BULLET_SPEED*dt;
+    b.y+=b.vy*CFG.BULLET_SPEED*dt;
+  }
+}
+
+function updateParts(dt){
+  for(let i=parts.length-1;i>=0;i--){
+    const p=parts[i];p.life-=dt/p.ml;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=50*dt;
+    if(p.life<=0)parts.splice(i,1);
+  }
+}
+function updateFloats(dt){
+  for(let i=floats.length-1;i>=0;i--){
+    const f=floats[i];f.life-=dt*1.3;f.y+=f.vy*dt;f.vy*=0.96;
+    if(f.life<=0)floats.splice(i,1);
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   DRAW
+═══════════════════════════════════════════════ */
+function drawEnemies(){
+  const sorted=[...enemies].sort((a,b)=>a.progress-b.progress);
+  sorted.forEach(e=>{
+    const t=Math.min(e.progress,1);
+    const sc=t*t*(3-2*t); // smoothstep — 序盤小→後半急拡大
+
+    // e.def.hp が正しいHP上限（e.def.maxHp は存在しない）
+    const isBoss    = e.def.hp>=2;
+    const sizeScale = isBoss ? e.def.size*3.2 : e.def.size; // 3.8→3.2（約15%縮小）
+    const rad = CFG.BASE_R*sizeScale*(0.07+sc*0.93);
+
+    const tta  = (1-t)*e.approachSec;
+    const warn = tta<=CFG.WARN_TIME;
+    const wa   = warn ? 0.45+0.55*Math.sin(e.warnPhase*Math.PI) : 0;
+    // e.hp が初期値(=def.hp=2)のままならシールド健在
+    const hasShield = isBoss && e.hp>=e.def.hp;
+    const now  = performance.now()/1000;
+
+    ctx.save();ctx.translate(e.x,e.y);
+
+    /* ━━━ 警告リング（接近2秒前） ━━━ */
+    if(warn&&wa>0.05){
+      ctx.beginPath();ctx.arc(0,0,rad+16+Math.sin(e.warnPhase)*5,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(255,20,0,${wa*0.88})`;ctx.lineWidth=2.5;ctx.stroke();
+      ctx.beginPath();ctx.arc(0,0,rad+7,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(255,80,0,${wa*0.28})`;ctx.lineWidth=1;ctx.stroke();
+    }
+
+    /* ━━━ HP2大型敵: シールド演出 ━━━ */
+    if(hasShield){
+      const sRad=rad+14;
+      const pulse=0.5+0.5*Math.sin(now*Math.PI*1.2); // 0.6Hzでゆっくり脈動
+
+      // 外周ぼんやりグロー（控えめ）
+      const aura=ctx.createRadialGradient(0,0,sRad*0.6,0,0,sRad*1.4);
+      aura.addColorStop(0,`rgba(0,200,255,${0.08+pulse*0.06})`);
+      aura.addColorStop(1,'rgba(0,100,200,0)');
+      ctx.beginPath();ctx.arc(0,0,sRad*1.4,0,Math.PI*2);
+      ctx.fillStyle=aura;ctx.fill();
+
+      // 脈動する外周リング（1本・細め）
+      ctx.beginPath();ctx.arc(0,0,sRad+pulse*5,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(0,210,255,${0.22+pulse*0.18})`;
+      ctx.lineWidth=1.8;ctx.shadowColor='#00ccff';ctx.shadowBlur=8+pulse*6;ctx.stroke();
+
+      // 回転アーク（1本・薄め）
+      ctx.save();ctx.rotate((now*0.9)%(Math.PI*2));
+      ctx.beginPath();ctx.arc(0,0,sRad+10,0,1.4);
+      ctx.strokeStyle='rgba(0,220,255,0.45)';
+      ctx.lineWidth=2;ctx.shadowColor='#00ddff';ctx.shadowBlur=8;
+      ctx.lineCap='round';ctx.stroke();
+      ctx.restore();
+
+      // 被弾時のみ外周が一瞬光る
+      if(e.hitFlash>0){
+        ctx.beginPath();ctx.arc(0,0,sRad+4,0,Math.PI*2);
+        ctx.strokeStyle=`rgba(180,240,255,${e.hitFlash*0.8})`;
+        ctx.lineWidth=4;ctx.shadowColor='#aaeeff';ctx.shadowBlur=16;ctx.stroke();
+      }
+    } else if(isBoss){
+      // 破壊済み: 薄い点線残骸のみ
+      ctx.save();ctx.setLineDash([4,12]);
+      ctx.beginPath();ctx.arc(0,0,rad+14,0,Math.PI*2);
+      ctx.strokeStyle='rgba(0,160,200,0.18)';ctx.lineWidth=1;ctx.stroke();
+      ctx.setLineDash([]);ctx.restore();
+    }
+
+    /* ━━━ 本体グロー ━━━ */
+    ctx.beginPath();ctx.arc(0,0,rad+9,0,Math.PI*2);
+    ctx.fillStyle=e.def.color+(isBoss?'32':'1a');ctx.fill();
+
+    /* ━━━ 被弾フラッシュ（シールドなし時のみ） ━━━ */
+    if(e.hitFlash>0&&!hasShield){
+      ctx.beginPath();ctx.arc(0,0,rad*1.3,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${e.hitFlash*0.6})`;ctx.fill();
+    }
+
+    /* ━━━ 本体 ━━━ */
+    ctx.beginPath();ctx.arc(0,0,rad,0,Math.PI*2);
+    ctx.fillStyle=e.def.color;ctx.fill();
+    ctx.strokeStyle=isBoss?'rgba(255,255,255,0.85)':'rgba(255,255,255,0.5)';
+    ctx.lineWidth=isBoss?2.8:1.5;ctx.shadowColor=e.def.color;ctx.shadowBlur=isBoss?12:0;ctx.stroke();
+    ctx.beginPath();ctx.arc(-rad*0.28,-rad*0.32,rad*0.36,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,0.1)';ctx.fill();
+
+    /* ━━━ シールドフィルター: 本体を覆う繊細な水色膜 ━━━ */
+    if(hasShield){
+      const pulse=0.5+0.5*Math.sin(now*Math.PI*1.2);
+      ctx.save();
+      ctx.beginPath();ctx.arc(0,0,rad,0,Math.PI*2);ctx.clip();
+
+      // 薄い水色ベース膜（控えめ）
+      ctx.fillStyle=`rgba(0,185,255,${0.14+pulse*0.06})`;
+      ctx.beginPath();ctx.arc(0,0,rad,0,Math.PI*2);ctx.fill();
+
+      // 繊細な六角グリッド
+      const hexR=rad*0.32;
+      const hW=hexR*Math.sqrt(3), hH=hexR*2;
+      for(let row=-4;row<=4;row++){
+        for(let col=-4;col<=4;col++){
+          const hx=col*hW+(row%2===0?0:hW*0.5);
+          const hy=row*hH*0.75;
+          if(hx*hx+hy*hy>(rad+hexR)*(rad+hexR)) continue;
+          ctx.beginPath();
+          for(let v=0;v<6;v++){
+            const a=Math.PI/180*(60*v-30);
+            v===0?ctx.moveTo(hx+hexR*Math.cos(a),hy+hexR*Math.sin(a))
+                 :ctx.lineTo(hx+hexR*Math.cos(a),hy+hexR*Math.sin(a));
+          }
+          ctx.closePath();
+          ctx.strokeStyle='rgba(0,220,255,0.28)';
+          ctx.lineWidth=0.8;ctx.shadowBlur=0;ctx.stroke();
+        }
+      }
+
+      // 被弾時: 膜が水色に一瞬強く光る
+      if(e.hitFlash>0){
+        ctx.fillStyle=`rgba(120,220,255,${e.hitFlash*0.55})`;
+        ctx.beginPath();ctx.arc(0,0,rad,0,Math.PI*2);ctx.fill();
+      }
+      ctx.restore();
+
+      // 本体縁を細い水色線で縁取り
+      ctx.beginPath();ctx.arc(0,0,rad,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(0,210,255,0.7)`;
+      ctx.lineWidth=1.8;ctx.shadowColor='#00ddff';ctx.shadowBlur=8;ctx.stroke();
+
+      // 被弾時: 外側に波紋1本
+      if(e.hitFlash>0){
+        ctx.beginPath();ctx.arc(0,0,rad*(1+e.hitFlash*0.25),0,Math.PI*2);
+        ctx.strokeStyle=`rgba(0,210,255,${e.hitFlash*0.5})`;
+        ctx.lineWidth=2*e.hitFlash;ctx.shadowColor='#00ccff';ctx.shadowBlur=10;ctx.stroke();
+      }
+    }
+
+    /* ━━━ 食べ物名ラベル（シールドフィルターの上に描く）━━━ */
+    if(rad>11){
+      const fs=Math.max(7,Math.min(rad*0.36,isBoss?20:16));
+      ctx.font=`bold ${fs}px 'Share Tech Mono',monospace`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.shadowBlur=0;
+      // シールドあり時は文字に暗い縁取りを強めにして視認性確保
+      ctx.fillStyle= hasShield ? 'rgba(0,0,30,0.85)' : 'rgba(0,0,0,0.72)';
+      ctx.fillText(e.def.food,0.8,0.8);
+      ctx.fillStyle='#fff';ctx.fillText(e.def.food,0,0);
+    }
+
+    /* ━━━ カロリー数値: 常時表示（敵の真下） ━━━
+         接近中も常に見える。高カロリーほど発光強め。
+         HP2大型敵はフォントサイズを大きめに。          */
+    if(t>0.05){ // 出現直後の極小サイズ時は非表示
+      const kcal = e.def.kcal;
+      // カロリー帯で色と輝度を分ける
+      let kcalColor, kcalGlow, kcalAlpha;
+      if(kcal>=1000){
+        kcalColor='#ff4444'; kcalGlow='#ff2200'; kcalAlpha=1.0;   // 危険・赤
+      } else if(kcal>=500){
+        kcalColor='#ff9900'; kcalGlow='#ff6600'; kcalAlpha=0.95;  // 警戒・橙
+      } else if(kcal>=200){
+        kcalColor='#ffdd00'; kcalGlow='#ffaa00'; kcalAlpha=0.88;  // 注意・黄
+      } else {
+        kcalColor='rgba(0,220,200,0.82)'; kcalGlow='#00ccaa'; kcalAlpha=0.75; // 低・シアン
+      }
+      const labelY = rad+( isBoss ? 16 : 10 ); // 本体下に配置
+      const kcalFs = isBoss
+        ? Math.max(14, Math.min(rad*0.42, 26)) // 大型敵: 大きめ（旧18→26）
+        : Math.max(11,  Math.min(rad*0.42, 18)); // 通常敵（旧12→18）
+      ctx.save();
+      ctx.globalAlpha=kcalAlpha;
+      ctx.font=`${kcalFs}px 'Share Tech Mono',monospace`;
+      ctx.textAlign='center';ctx.textBaseline='top';
+      ctx.shadowColor=kcalGlow;ctx.shadowBlur=isBoss?10:5;
+      // 影文字（視認性）
+      ctx.fillStyle='rgba(0,0,0,0.65)';ctx.fillText(kcal+'kcal',0.6,labelY+0.6);
+      ctx.fillStyle=kcalColor;ctx.fillText(kcal+'kcal',0,labelY);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  });
+}
+
+function drawBullets(){
+  bullets.forEach(b=>{
+    if(b.life<=0) return;
+    const alpha=Math.max(0,b.life);        // lifeに連動してフェードアウト
+    const beamLen=28+b.life*22;            // 短いビーム長（22〜50px）
+    // ビームの根元（機体側）→ 先端の方向
+    const tx=b.x-b.vx*beamLen, ty=b.y-b.vy*beamLen; // 根元
+    ctx.save();
+    ctx.globalAlpha=alpha;
+    // 外側グロー（太め・低不透明度）
+    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);
+    ctx.strokeStyle='rgba(160,100,255,0.35)';
+    ctx.lineWidth=7;ctx.lineCap='round';
+    ctx.shadowColor='#c080ff';ctx.shadowBlur=18;
+    ctx.stroke();
+    // 中間コア（紫〜シアン）
+    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);
+    ctx.strokeStyle='rgba(180,120,255,0.85)';
+    ctx.lineWidth=3;ctx.shadowBlur=10;
+    ctx.stroke();
+    // 中心白コア（最細・最輝）
+    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);
+    ctx.strokeStyle='rgba(255,255,255,0.95)';
+    ctx.lineWidth=1.2;ctx.shadowColor='#fff';ctx.shadowBlur=6;
+    ctx.stroke();
+    // 先端フレア
+    ctx.beginPath();ctx.arc(b.x,b.y,3*b.life,0,Math.PI*2);
+    ctx.fillStyle='rgba(220,180,255,0.9)';
+    ctx.shadowColor='#c0a0ff';ctx.shadowBlur=12;
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawParts(){
+  parts.forEach(p=>{
+    ctx.save();ctx.globalAlpha=Math.max(0,p.life);
+    if(p.ring){
+      const r=p.sr*(1-p.life)*2.6;
+      ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
+      ctx.strokeStyle=p.color;ctx.lineWidth=2.8*p.life;ctx.stroke();
+    } else {
+      ctx.beginPath();ctx.arc(p.x,p.y,Math.max(0.3,p.sz*p.life),0,Math.PI*2);
+      ctx.fillStyle=p.color;ctx.fill();
+    }
+    ctx.restore();
+  });
+}
+
+function updateFloats(dt){
+  for(let i=floats.length-1;i>=0;i--){
+    const f=floats[i];
+    f.life-=dt*(f.decayRate||1.3);
+    f.y+=f.vy*dt;f.vy*=0.96;
+    if(f.life<=0)floats.splice(i,1);
+  }
+}
+
+function drawFloats(){
+  const now=performance.now();
+  floats.forEach(f=>{
+    ctx.save();ctx.globalAlpha=Math.max(0,f.life);
+    if(f.hungry){
+      // ── 「お腹すいた！！！」カットイン専用描画 ──
+      const fs=Math.min(gc.width*0.072,48);
+      ctx.font=`900 ${fs}px 'Orbitron','Share Tech Mono',monospace`;
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      // 文字を小刻みに震わせる（狂気感）
+      const jx=(Math.random()-0.5)*5*f.life;
+      const jy=(Math.random()-0.5)*3*f.life;
+      // 層1: 暗赤の太い落ち影
+      ctx.shadowColor='#660000';ctx.shadowBlur=0;
+      ctx.fillStyle='rgba(80,0,0,0.8)';
+      ctx.fillText(f.text,f.x+jx+4,f.y+jy+4);
+      // 層2: 赤発光
+      ctx.shadowColor='#ff0000';ctx.shadowBlur=35*f.life;
+      ctx.fillStyle='rgba(255,40,40,0.95)';
+      ctx.fillText(f.text,f.x+jx,f.y+jy);
+      // 層3: 白コア（55msごとに点滅して荒れた感じ）
+      if(Math.floor(now/55)%2===0){
+        ctx.shadowColor='#ffffff';ctx.shadowBlur=12*f.life;
+        ctx.fillStyle='rgba(255,255,255,0.9)';
+        ctx.fillText(f.text,f.x+jx,f.y+jy);
+      }
+    } else if(f.big){
+      const fs=Math.min(gc.width*0.06,42);
+      ctx.font=`900 ${fs}px 'Orbitron',monospace`;
+      ctx.textAlign='center';
+      ctx.shadowColor=f.color;ctx.shadowBlur=24;
+      ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillText(f.text,f.x+2,f.y+2);
+      ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y);
+    } else {
+      ctx.font='bold 13px "Share Tech Mono",monospace';ctx.textAlign='center';
+      ctx.fillStyle=f.color;ctx.shadowColor=f.color;ctx.shadowBlur=8;
+      ctx.fillText(f.text,f.x,f.y);
+    }
+    ctx.restore();
+  });
+}
+
+function drawPlayer(){
+  const W=gc.width,H=gc.height;
+  const sz=Math.min(W,H)*0.044;
+  const cx=W/2,cy=H*CFG.PLAYER_Y;
+  ctx.save();ctx.translate(cx,cy);
+
+  // エンジングロー（紫〜青）
+  const eg=ctx.createRadialGradient(0,sz*0.5,0,0,sz*0.5,sz*2.8);
+  eg.addColorStop(0,'rgba(140,80,255,0.35)');
+  eg.addColorStop(0.5,'rgba(60,20,180,0.15)');
+  eg.addColorStop(1,'rgba(0,0,100,0)');
+  ctx.fillStyle=eg;ctx.fillRect(-sz*1.5,-sz*0.3,sz*3,sz*4);
+
+  // 機体本体
+  ctx.beginPath();
+  ctx.moveTo(0,-sz);
+  ctx.lineTo(sz*0.68,sz*0.78);ctx.lineTo(sz*0.26,sz*0.48);
+  ctx.lineTo(0,sz*0.95);
+  ctx.lineTo(-sz*0.26,sz*0.48);ctx.lineTo(-sz*0.68,sz*0.78);
+  ctx.closePath();
+  ctx.fillStyle='#080c1a';ctx.fill();
+  // エッジネオン（紫）
+  ctx.strokeStyle='#a060ff';ctx.lineWidth=1.8;ctx.stroke();
+  // 内側ライン
+  ctx.beginPath();ctx.moveTo(0,-sz*0.7);ctx.lineTo(sz*0.35,sz*0.5);ctx.lineTo(-sz*0.35,sz*0.5);ctx.closePath();
+  ctx.strokeStyle='rgba(140,80,255,0.35)';ctx.lineWidth=0.8;ctx.stroke();
+
+  // コクピット
+  ctx.beginPath();ctx.ellipse(0,-sz*0.08,sz*0.16,sz*0.3,0,0,Math.PI*2);
+  ctx.fillStyle='rgba(160,100,255,0.55)';ctx.fill();
+
+  // 銃口マーカー
+  ctx.save();ctx.shadowColor='#c080ff';ctx.shadowBlur=12;
+  ctx.beginPath();ctx.arc(0,-sz,4,0,Math.PI*2);
+  ctx.fillStyle='rgba(200,140,255,0.95)';ctx.fill();ctx.restore();
+
+  // エンジン炎（紫〜シアン）
+  for(let i=0;i<3;i++){
+    const fl=0.35+Math.random()*0.65;
+    const bx=-sz*0.16+i*sz*0.16;
+    ctx.beginPath();ctx.moveTo(bx,sz*0.78);
+    ctx.lineTo((i-1)*sz*0.04,sz*(1.05+Math.random()*0.35)*fl);
+    if(i===1){ctx.strokeStyle=`rgba(160,100,255,${fl})`;ctx.lineWidth=3;}
+    else{ctx.strokeStyle=`rgba(80,40,200,${fl*0.55})`;ctx.lineWidth=1.2;}
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ═══════════════════════════════════════════════
+   EFFECTS
+═══════════════════════════════════════════════ */
+function doBurst(x,y,color,n){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,sp=44+Math.random()*90;
+    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,ml:0.25+Math.random()*0.28,sz:2+Math.random()*3.5,color,ring:false});
+  }
+}
+function doSpark(x,y){
+  for(let i=0;i<6;i++){
+    const a=Math.random()*Math.PI*2,sp=90+Math.random()*130;
+    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,ml:0.1+Math.random()*0.1,sz:1.5+Math.random()*2,color:'#fff',ring:false});
+  }
+}
+function doDeathBurst(x,y,color){
+  parts.push({x,y,vx:0,vy:0,life:1,ml:0.22,sz:0,sr:30,color:'#fff',ring:true});
+  for(let i=0;i<22;i++){
+    const a=(i/22)*Math.PI*2,sp=58+Math.random()*120;
+    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,ml:0.46+Math.random()*0.32,sz:2.5+Math.random()*5.5,color,ring:false});
+  }
+}
+
+// シールド破壊専用エフェクト（シアン系リング＋粒子）
+function doShieldBreak(x,y,shieldR){
+  // 外側に広がる破砕リング（2本）
+  parts.push({x,y,vx:0,vy:0,life:1,ml:0.3,sz:0,sr:shieldR,color:'#00eeff',ring:true});
+  parts.push({x,y,vx:0,vy:0,life:1,ml:0.45,sz:0,sr:shieldR*0.75,color:'#8060ff',ring:true});
+  // 8方向に飛び散るシールド破片
+  for(let i=0;i<24;i++){
+    const a=(i/24)*Math.PI*2+(Math.random()-0.5)*0.3;
+    const sp=70+Math.random()*130;
+    const col=Math.random()>0.5?'#00eeff':'#a060ff';
+    parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+      life:1,ml:0.4+Math.random()*0.3,sz:2+Math.random()*4,color:col,ring:false});
+  }
+  // 中心フラッシュ
+  parts.push({x,y,vx:0,vy:0,life:1,ml:0.15,sz:0,sr:shieldR*0.4,color:'#ffffff',ring:true});
+}
+function clearBurst(){
+  const W=gc.width,H=gc.height;
+  const cols=['#c080ff','#7040ff','#0ff','#ff0','#fff','#ff69b4'];
+  for(let i=0;i<70;i++){
+    const a=Math.random()*Math.PI*2,sp=65+Math.random()*190;
+    const bx=W*0.1+Math.random()*W*0.8,by=H*0.18+Math.random()*H*0.55;
+    parts.push({x:bx,y:by,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,ml:0.6+Math.random()*0.55,sz:3+Math.random()*8,color:cols[Math.floor(Math.random()*cols.length)],ring:false});
+  }
+}
+
+// ラッシュ突入演出 — 「お腹すいた！！！」カットイン
+function triggerRushEntry(){
+  const W=gc.width,H=gc.height;
+
+  // ── 警告SE（WebAudio）──
+  try{
+    const ac=new(window.AudioContext||window.webkitAudioContext)();
+    // 低音ドン
+    const b=ac.createOscillator(),bg=ac.createGain();
+    b.type='sawtooth';b.frequency.setValueAtTime(80,ac.currentTime);
+    b.frequency.exponentialRampToValueAtTime(35,ac.currentTime+0.35);
+    bg.gain.setValueAtTime(0.55,ac.currentTime);
+    bg.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.38);
+    b.connect(bg);bg.connect(ac.destination);
+    b.start();b.stop(ac.currentTime+0.4);
+    // 高音キーン
+    const h=ac.createOscillator(),hg=ac.createGain();
+    h.type='square';h.frequency.setValueAtTime(900,ac.currentTime+0.05);
+    h.frequency.exponentialRampToValueAtTime(400,ac.currentTime+0.25);
+    hg.gain.setValueAtTime(0.2,ac.currentTime+0.05);
+    hg.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.3);
+    h.connect(hg);hg.connect(ac.destination);
+    h.start(ac.currentTime+0.05);h.stop(ac.currentTime+0.32);
+  }catch(e){}
+
+  // ── 画面フラッシュ（白→透明）──
+  const fl=document.getElementById('dmg-flash');
+  fl.style.background='rgba(255,255,255,0.55)';
+  fl.style.transition='none';fl.style.opacity='1';
+  setTimeout(()=>{
+    fl.style.background='radial-gradient(ellipse at center,rgba(255,0,0,0.22),rgba(255,0,0,0.06))';
+    fl.style.transition='opacity 0.25s';fl.style.opacity='0';
+  },80);
+
+  // ── 画面シェイク ──
+  doShake(14);
+
+  // ── パーティクル: 外側に広がる赤衝撃リング ──
+  parts.push({x:W/2,y:H/2,vx:0,vy:0,life:1,ml:0.45,sz:0,sr:Math.max(W,H)*0.65,color:'#ff1100',ring:true});
+  parts.push({x:W/2,y:H/2,vx:0,vy:0,life:1,ml:0.6, sz:0,sr:Math.max(W,H)*0.38,color:'#ff6600',ring:true});
+
+  // ── カットインテキスト: 「お腹すいた！！！」──
+  // big:trueフラグ＋hungryフラグで描画を分岐させる
+  floats.push({
+    x:W/2, y:H*0.42,
+    text:'お腹すいた！！！',
+    color:'#ff1100',
+    life:1.0, vy:-12,        // ゆっくり上昇
+    big:true, hungry:true,   // 専用描画
+    decayRate:1.8,           // 早めに消える（約0.55秒）
+  });
+}
+function doMuzzleFlash(x,y){parts.push({x,y,vx:0,vy:0,life:1,ml:0.07,sz:0,sr:16,color:'#c080ff',ring:true});}
+function doShake(m){shakeMag=Math.max(shakeMag,m);}
+function applyShake(){
+  if(shakeMag>0.1){shakeX=(Math.random()-0.5)*shakeMag;shakeY=(Math.random()-0.5)*shakeMag;shakeMag*=0.7;}
+  else{shakeX=0;shakeY=0;shakeMag=0;}
+  ctx.translate(shakeX,shakeY);
+}
+function addFloat(x,y,text,color){floats.push({x,y,text,color,life:1,vy:-78});}
+function addCombo(){
+  gs.combo++;if(gs.combo>gs.maxCombo)gs.maxCombo=gs.combo;updateComboUI();
+  if(gs.comboTimer)clearTimeout(gs.comboTimer);
+  gs.comboTimer=setTimeout(()=>{gs.combo=0;updateComboUI();},CFG.COMBO_MS);
+}
+
+/* ═══════════════════════════════════════════════
+   COUNTDOWN / CLEAR / GAMEOVER
+═══════════════════════════════════════════════ */
+function startCountdown(){if(gs.cdShown)return;gs.cdShown=true;cdActive=true;showCDNum(3);}
+function showCDNum(n){
+  if(!cdActive)return;if(n<=0){triggerClear();return;}
+  const ol=document.getElementById('cd-overlay');
+  const cn=document.getElementById('cd-num');
+  ol.style.display='flex';
+  cn.textContent=n;
+  // トランジションをリセット（毎回アニメを再発火させるため）
+  cn.style.transition='none';
+  cn.style.transform='scale(1.8)';
+  cn.style.opacity='0.92';   // 全数字共通の初期不透明度
+  // 1フレーム後にアニメ開始（3/2/1すべて同じバウンド動作）
+  requestAnimationFrame(()=>{
+    cn.style.transition='transform 0.75s cubic-bezier(0.34,1.56,0.64,1), opacity 0.75s ease-out';
+    cn.style.transform='scale(0.85)';
+    cn.style.opacity='0.08';
+  });
+  cdTimer=setTimeout(()=>showCDNum(n-1),820);
+}
+function triggerClear(){
+  cdActive=false;document.getElementById('cd-overlay').style.display='none';
+  gs.running=false;gs.cleared=true;clearBurst();
+  document.getElementById('cl-overlay').style.display='flex';
+  setTimeout(()=>{document.getElementById('cl-overlay').style.display='none';if(raf)cancelAnimationFrame(raf);showResult();},3000);
+}
+function triggerGO(){
+  gs.running=false;
+  document.getElementById('go-overlay').style.display='flex';
+  setTimeout(()=>{document.getElementById('go-overlay').style.display='none';if(raf)cancelAnimationFrame(raf);showResult();},2300);
+}
+
+/* ═══════════════════════════════════════════════
+   MAIN LOOP
+═══════════════════════════════════════════════ */
+function loop(now){
+  if(gs.paused)return;
+  const dt=Math.min((now-lastT)/1000,0.05);lastT=now;
+  if(gs.running){
+    gs.timeLeft=Math.max(0,gs.timeLeft-dt);
+    if(gs.timeLeft<=3&&!gs.cdShown)startCountdown();
+
+    // ラッシュ突入チェック（一度だけ）
+    if(gs.timeLeft<=20&&!gs.rushStarted){
+      gs.rushStarted=true;
+      triggerRushEntry();
+    }
+
+    if(gs.timeLeft>5){
+      const ph=getPhase();
+      const st=STAGES[gs.stage];
+      // ph5=超ラッシュ: ×0.33 / ph4=ラッシュ: ×0.5 / 通常
+      const interval=ph===5 ? st.intervals[3]*0.33
+                   : ph===4 ? st.intervals[3]*0.5
+                   : st.intervals[Math.min(ph,3)];
+      spawnT+=dt;if(spawnT>=interval){spawnT=0;spawnEnemy();}
+    }
+    updateEnemies(dt);updateBullets(dt);updateParts(dt);updateFloats(dt);updateHUD();
+  } else updateParts(dt);
+  const W=gc.width,H=gc.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.save();applyShake();
+  drawPlayer();drawEnemies();drawBullets();drawParts();drawFloats();
+  // ラッシュ中: 画面縁に赤グロー
+  if(gs.running&&gs.rushStarted&&gs.timeLeft>3){
+    const rIntensity=0.18+0.1*Math.sin(now*0.006*Math.PI*2);
+    const rg=ctx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H*0.85);
+    rg.addColorStop(0,'rgba(0,0,0,0)');
+    rg.addColorStop(1,`rgba(180,0,0,${rIntensity})`);
+    ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);
+  }
+  ctx.restore();
+  raf=requestAnimationFrame(loop);
+}
+
+/* ═══════════════════════════════════════════════
+   INPUT — タップ即ヒット判定
+   ・タップ座標の敵を即撃破（判定優先）
+   ・弾は機体から視覚演出として飛ばすのみ
+═══════════════════════════════════════════════ */
+function handleTap(tapX,tapY){
+  if(!gs.running||gs.paused) return;
+  const W=gc.width,H=gc.height;
+
+  // ── 1. タップ座標で最も近い敵をヒット判定 ──────────────
+  // タップ半径（スマホ指操作の太さを考慮した当たり判定）
+  const TAP_R = Math.min(W,H)*0.10; // 画面短辺の10%
+  let hitIdx = -1;
+  let hitEnemyJ = -1;
+  let bestDist = Infinity;
+
+  for(let j=0;j<enemies.length;j++){
+    const e=enemies[j];
+    const t=Math.min(e.progress,1);
+    const sc=t*t*(3-2*t);
+    // HP2敵は描画サイズに合わせて判定半径も拡大
+    const sizeScale = e.def.hp>=2 ? e.def.size*3.2 : e.def.size;
+    const hitR = CFG.BASE_R*sizeScale*(0.07+sc*0.93) + TAP_R;
+    const dx=tapX-e.x, dy=tapY-e.y;
+    const dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<hitR && dist<bestDist){
+      bestDist=dist;
+      hitEnemyJ=j;
+    }
+  }
+
+  if(hitEnemyJ>=0){
+    const e=enemies[hitEnemyJ];
+    const wasShielded = e.def.hp>=2 && e.hp>=e.def.hp; // タップ前にシールド健在か
+
+    e.hp--;
+    e.hitFlash=1;
+
+    if(wasShielded){
+      // ── 1タップ目: シールド破壊演出 ──
+      const t=Math.min(e.progress,1);
+      const sc=t*t*(3-2*t);
+      const sizeScale=e.def.size*3.8;
+      const rad=CFG.BASE_R*sizeScale*(0.07+sc*0.93);
+      doShieldBreak(e.x,e.y,rad+18); // シールド破壊専用エフェクト
+      addFloat(e.x,e.y,'SHIELD BREAK!','#00eeff');
+    } else {
+      // ── 通常被弾エフェクト ──
+      doBurst(tapX,tapY,e.def.color,6);
+      doSpark(tapX,tapY);
+    }
+
+    if(e.hp<=0){
+      gs.score+=e.def.kcal;gs.kills++;
+      addCombo();
+      addFloat(e.x,e.y,'+'+e.def.kcal+'kcal','#0ff');
+      doDeathBurst(e.x,e.y,e.def.color);
+      enemies.splice(hitEnemyJ,1);
+    }
+  }
+
+  // ── 2. 弾は視覚演出として機体から発射（当たり判定なし）──
+  const ox=W/2, oy=H*CFG.PLAYER_Y-Math.min(W,H)*0.044;
+  const dx=tapX-ox, dy=tapY-oy;
+  const len=Math.sqrt(dx*dx+dy*dy)||1;
+  // life:1 → updateBullets内でdt*5.5ずつ減少 → 約0.18秒で消滅（短距離レーザー）
+  bullets.push({x:ox,y:oy,vx:dx/len,vy:dy/len,r:5,life:1});
+  doMuzzleFlash(ox,oy);
+}
+gc.addEventListener('click',e=>{const r=gc.getBoundingClientRect();handleTap(e.clientX-r.left,e.clientY-r.top);});
+gc.addEventListener('touchstart',e=>{e.preventDefault();const r=gc.getBoundingClientRect();Array.from(e.changedTouches).forEach(t=>handleTap(t.clientX-r.left,t.clientY-r.top));},{passive:false});
+
+/* ═══════════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════════ */
+function wire(id,fn){const el=document.getElementById(id);if(!el)return;el.addEventListener('click',fn);el.addEventListener('touchend',e=>{e.preventDefault();fn();});}
+wire('btnStart',  ()=>showScreen('stage'));
+wire('btnBack',   ()=>showScreen('title'));
+wire('btnContinue',resumeGame);
+wire('btnRetire', retireGame);
+wire('btnRetry',  retryGame);
+wire('btnStage',  ()=>{if(raf)cancelAnimationFrame(raf);showScreen('stage');});
+wire('ui-pause',  pauseGame);
+
+/* ═══════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════ */
+buildCards();
+resize();
+animateRain(); // タイトル画面で雨を動かす
+</script>
+</body>
+</html>
